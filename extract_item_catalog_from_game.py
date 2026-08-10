@@ -33,7 +33,7 @@ from typing import Any, Iterable
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_GAME_DIR = Path(r"D:\Games\Cargo.Hunters.v0.26.26.43")
+DEFAULT_GAME_DIR = Path(r"D:\STEAM\steamapps\common\Cargo Hunters")
 DEFAULT_CSV = SCRIPT_DIR / "all_items_detailed.csv"
 DEFAULT_ITEMS_OUT = SCRIPT_DIR / "all_items_detailed_from_game.csv"
 DEFAULT_SHOPS_OUT = SCRIPT_DIR / "shop_inventories_from_game.csv"
@@ -143,6 +143,10 @@ def _format_number(value: float) -> str:
 	return f"{value:.4f}".rstrip("0").rstrip(".")
 
 
+def _clean_text(value: object) -> str:
+	return str(value or "").strip()
+
+
 def _ensure_unitypy(install_deps: bool) -> None:
 	if importlib.util.find_spec("UnityPy") is not None:
 		return
@@ -247,7 +251,7 @@ def _cash_price_from_price_data(price_data: dict[str, Any]) -> float | None:
 def _extract_templates(item_templates: list[dict[str, Any]]) -> dict[str, ItemTemplate]:
 	items: dict[str, ItemTemplate] = {}
 	for raw in item_templates:
-		template_id = raw.get("_id")
+		template_id = _clean_text(raw.get("_id"))
 		if not template_id:
 			continue
 		item = ItemTemplate(template_id=template_id)
@@ -255,15 +259,15 @@ def _extract_templates(item_templates: list[dict[str, Any]]) -> dict[str, ItemTe
 			component_type = component.get("$t")
 			data = component.get("_data") or {}
 			if component_type == 26276:
-				item.name = str(component.get("Name") or item.name)
+				item.name = _clean_text(component.get("Name") or item.name)
 			elif component_type == 4373:
 				size = data.get("Size") or {}
 				item.weight = _format_number(float(data.get("Mass", 0))) if data.get("Mass") is not None else "0"
 				item.width = str(size.get("Width") or 1)
 				item.height = str(size.get("Height") or 1)
-				item.visual_name = str(data.get("VisualName") or "")
-				item.icon_visual_name = str(data.get("IconVisualName") or "")
-				item.dropped_visual_name = str(data.get("DroppedVisualName") or "")
+				item.visual_name = _clean_text(data.get("VisualName"))
+				item.icon_visual_name = _clean_text(data.get("IconVisualName"))
+				item.dropped_visual_name = _clean_text(data.get("DroppedVisualName"))
 			elif component_type == 1204:
 				item.category_id = str(data.get("CategoryId") or "")
 				item.subcategory_id = str(data.get("SubCategoryId") or "")
@@ -295,7 +299,7 @@ def _apply_catalog_paths(items: dict[str, ItemTemplate], catalog_paths: list[str
 
 
 def _item_template_id(item_ref: dict[str, Any]) -> str:
-	return str(item_ref.get("ItemTemplateId") or item_ref.get("ItemItemplateId") or "")
+	return _clean_text(item_ref.get("ItemTemplateId") or item_ref.get("ItemItemplateId"))
 
 
 def _container_content(item_ref: dict[str, Any]) -> str:
@@ -305,12 +309,12 @@ def _container_content(item_ref: dict[str, Any]) -> str:
 
 def _iter_shop_commodities(assets: dict[str, Any]) -> Iterable[tuple[str, str, str, dict[str, Any]]]:
 	for shop in assets.get("shop_templates") or []:
-		shop_id = str(shop.get("Id") or "")
-		alias = str(shop.get("Alias") or shop_id)
+		shop_id = _clean_text(shop.get("Id"))
+		alias = _clean_text(shop.get("Alias") or shop_id)
 		for commodity in ((shop.get("PricelistTemplate") or {}).get("Commodities") or []):
 			yield "shop_templates", shop_id, alias, commodity
 	for index, pricelist in enumerate(assets.get("offline_pricelist") or []):
-		shop_id = str(pricelist.get("Id") or f"offline_{index}")
+		shop_id = _clean_text(pricelist.get("Id") or f"offline_{index}")
 		alias = f"offline_{shop_id[:8]}"
 		for commodity in ((pricelist.get("PricelistTemplate") or {}).get("Commodities") or []):
 			yield "offline_pricelist", shop_id, alias, commodity
@@ -360,7 +364,13 @@ def _extract_shop_rows(assets: dict[str, Any], items: dict[str, ItemTemplate]) -
 def _write_csv(path: Path, rows: Iterable[dict[str, str]], fields: list[str]) -> None:
 	path.parent.mkdir(parents=True, exist_ok=True)
 	with path.open("w", encoding="utf-8", newline="") as fh:
-		writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
+		writer = csv.DictWriter(
+			fh,
+			fieldnames=fields,
+			extrasaction="ignore",
+			quoting=csv.QUOTE_ALL,
+			lineterminator="\n",
+		)
 		writer.writeheader()
 		for row in rows:
 			writer.writerow({field: row.get(field, "") for field in fields})

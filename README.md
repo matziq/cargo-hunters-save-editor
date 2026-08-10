@@ -2,6 +2,8 @@
 
 A local Tkinter-based editor for the Cargo Hunters `offline.save` file. The tool can add items from a CSV catalog, inspect current inventory, repair/refill/top off existing items, split stacks, delete items, edit character XP and skill levels, and preview exported UI icons.
 
+Verified with Steam build `24652602` (August 10, 2026). The save remains JSON-compatible with the editor; the bundled catalog contains 1,596 item templates and 143 shop commodities from that build.
+
 ## Screenshots
 
 | Add new items | Edit current inventory | Edit character |
@@ -116,6 +118,8 @@ GUID fields such as `ItemID`, `TemplateID`, and save item instance IDs are displ
 
 The **Edit current inventory** screen shows non-shelter save contents grouped by container. It includes the `inventory` and `equipment` sources, but intentionally hides the `shelter` source. View controls and edit actions are separated to make it clearer which actions apply to selected rows and which actions scan all visible sources. Container collapse state is remembered between refreshes, actions, **and between editor sessions** — the same expand/collapse pattern is restored next time you open the editor.
 
+Current saves can expose `Inventory_1` through `Inventory_4` as sibling pages. The editor discovers each page and uses `Inventory_1` as the safe default destination instead of requiring a single backpack root.
+
 Action buttons are color-coded so the consequence of each click is obvious at a glance:
 
 - Blue: `Split one stack`, `Repair/refill selected`.
@@ -200,12 +204,12 @@ Use **Reload icons** after adding or replacing exported icon files.
 
 ## Refreshing item data from the game (source-only)
 
-The bundled catalog is good for the development game version. If the game ships an update that adds new items, refresh from source — the **Pull new CSV** button is intentionally hidden in the standalone exe because it shells out to a separate Python tool.
+The bundled catalog is current through Steam build `24652602`. If the game ships another update that adds new items, refresh from source — the **Pull new CSV** button is intentionally hidden in the standalone exe because it shells out to a separate Python tool.
 
 From a source checkout (with Python 3.10+ and `requirements-icons.txt` installed):
 
 ```pwsh
-python extract_item_catalog_from_game.py --game-dir "D:\Games\Cargo.Hunters.vX.Y.Z" --replace --csv all_items_detailed.csv --install-deps
+python extract_item_catalog_from_game.py --game-dir "D:\STEAM\steamapps\common\Cargo Hunters" --replace --csv all_items_detailed.csv --install-deps
 ```
 
 Then rerun `build_exe.ps1` to ship a new standalone exe with the refreshed data.
