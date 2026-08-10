@@ -224,12 +224,28 @@ def get_backpack_id(data: dict) -> str:
     items: list[dict] = container["Items"]
     owner_id: str = container["OwnerItemId"]
     backpack_candidates = [it for it in items if it.get("ParentId") == owner_id]
-    if len(backpack_candidates) != 1:
+    if not backpack_candidates:
         raise ValueError(
-            f"Expected exactly one backpack-style container (ParentId == {owner_id}); "
-            f"found {len(backpack_candidates)}."
+            f"Expected at least one inventory page (ParentId == {owner_id}); found none."
         )
-    return backpack_candidates[0]["Id"]
+    if len(backpack_candidates) == 1:
+        return backpack_candidates[0]["Id"]
+
+    # Newer saves expose Inventory_1..Inventory_4 as siblings under OwnerItemId.
+    # The first page has no Position, while later pages use increasing I values.
+    def page_order(item: dict) -> tuple[int, int, str]:
+        position = item.get("Position") or {}
+        try:
+            i = int(position.get("I", 0))
+        except (TypeError, ValueError):
+            i = 0
+        try:
+            j = int(position.get("J", 0))
+        except (TypeError, ValueError):
+            j = 0
+        return i, j, str(item.get("Id") or "")
+
+    return min(backpack_candidates, key=page_order)["Id"]
 
 
 def list_backpack_items(data: dict) -> list[dict]:
